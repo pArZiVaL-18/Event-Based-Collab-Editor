@@ -1,0 +1,14 @@
+{
+  "name": "collab-editor",
+  "version": "1.0.0",
+  "description": "Real-time collaborative code editor using Socket.IO, Vite, React, and Monaco Editor",
+  "scripts": {
+    "server": "cd server && node server.js",
+    "client": "cd client && npm run dev",
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "install:all": "cd server && npm install && cd ../client && npm install"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
