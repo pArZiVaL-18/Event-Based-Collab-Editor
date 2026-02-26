@@ -1,7 +1,8 @@
 /**
- * StatusBar — shows room info, connection status, and connected peer avatars.
+ * StatusBar — shows room info, connection status, connected peer avatars,
+ * and a metrics export button for research data collection.
  */
-export default function StatusBar({ roomId, username, users, isConnected }) {
+export default function StatusBar({ roomId, username, users, isConnected, logCount = 0, downloadCSV }) {
   const shareUrl = `${window.location.origin}${window.location.pathname}#${roomId}`;
 
   const handleCopy = () => {
@@ -24,8 +25,25 @@ export default function StatusBar({ roomId, username, users, isConnected }) {
         </button>
       </div>
 
-      {/* Right: peer avatars + you */}
+      {/* Right: metrics badge + peer avatars + you */}
       <div className="status-right">
+        {/* Metrics export button */}
+        <button
+          className={`metrics-btn ${logCount > 0 ? 'has-logs' : ''}`}
+          onClick={downloadCSV}
+          title={logCount > 0 ? `Download ${logCount} event logs as CSV` : 'No events logged yet'}
+          disabled={logCount === 0}
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span className="metrics-count">{logCount}</span>
+          <span className="metrics-label">events</span>
+        </button>
+
+        <span className="status-divider">|</span>
         <span className="status-you">You: <strong>{username}</strong></span>
         <span className="status-divider">|</span>
         <div className="peer-avatars">

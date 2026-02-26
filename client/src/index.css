@@ -214,6 +214,47 @@ html, body, #root {
   background: var(--accent-glow);
 }
 
+/* ── Metrics Export Button ───────────────────────────────────────────────── */
+.metrics-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 9px;
+  cursor: not-allowed;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  transition: background 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s;
+  opacity: 0.5;
+}
+
+.metrics-btn.has-logs {
+  cursor: pointer;
+  opacity: 1;
+  color: var(--accent);
+  border-color: rgba(124, 106, 247, 0.35);
+}
+
+.metrics-btn.has-logs:hover {
+  background: var(--accent-glow);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+
+.metrics-count {
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.metrics-label {
+  font-weight: 400;
+  color: inherit;
+  opacity: 0.8;
+}
+
+
 /* ── Scrollbar ───────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar {
   width: 6px;

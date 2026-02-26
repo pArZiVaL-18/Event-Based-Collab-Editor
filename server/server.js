@@ -70,15 +70,17 @@ io.on('connection', (socket) => {
   });
 
   // ── code-change ────────────────────────────────────────────────────────────
-  socket.on('code-change', ({ roomId, code }) => {
+  socket.on('code-change', ({ roomId, code, eventId, originTimestamp }) => {
     const room = rooms.get(roomId);
     if (!room) return;
     room.code = code;
 
-    // Broadcast to all OTHER clients in the room
+    // Broadcast to all OTHER clients — forward metrics metadata transparently
     socket.to(roomId).emit('code-update', {
       code,
       userId: socket.data.userId,
+      eventId,         // metrics: unique edit ID from the sender
+      originTimestamp, // metrics: sender's wall-clock time at emit
     });
   });
 

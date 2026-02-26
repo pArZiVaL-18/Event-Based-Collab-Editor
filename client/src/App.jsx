@@ -1,4 +1,7 @@
+import { useRef, useEffect } from 'react';
 import { useCollaboration } from './hooks/useCollaboration';
+import { useMetrics } from './hooks/useMetrics';
+import socket from './socket';
 import Editor from './components/Editor';
 import StatusBar from './components/StatusBar';
 
@@ -11,8 +14,22 @@ export default function App() {
     users,
     roomId,
     username,
+    userId,
     isConnected,
   } = useCollaboration();
+
+  // Keep a ref to the latest peer count so the metrics hook's socket event
+  // handlers always see the current value without closing over stale state.
+  const peerCountRef = useRef(users.length);
+  useEffect(() => {
+    peerCountRef.current = users.length;
+  }, [users]);
+
+  const { logCount, downloadCSV } = useMetrics(socket, {
+    userId,
+    username,
+    peerCount: users.length,
+  });
 
   return (
     <div className="app">
@@ -43,6 +60,8 @@ export default function App() {
         username={username}
         users={users}
         isConnected={isConnected}
+        logCount={logCount}
+        downloadCSV={downloadCSV}
       />
     </div>
   );
