@@ -15,7 +15,7 @@
 - **Remote cursor tracking** — see where other users are typing, with colored labels
 - **Room-based sessions** — room ID is derived from the URL hash; share the URL to invite others
 - **Peer presence** — status bar shows all connected peers with colored avatars
-- **Research instrumentation** — built-in `useMetrics` hook records propagation delays, document sizes, peer count, and more, exportable as CSV
+- **Research instrumentation** — built-in `useMetrics` hook records propagation delays, document sizes, peer count, and more, exportable as CSV or a beautifully styled Excel spreadsheet (featuring sticky headers, auto-adjusted columns, and custom styling matching the brand colors)
 
 ---
 
@@ -68,6 +68,21 @@ cd ../client && npm install
 
 ### Run
 
+#### Windows One-Click Launcher (`run.bat`)
+
+For Windows users, a robust launcher script `run.bat` is available in the root directory. You can run it by simply double-clicking the file in Windows File Explorer or running:
+```cmd
+.\run.bat
+```
+This launcher automates:
+1. **Environment Validation**: Checks for a valid Node.js installation.
+2. **Dependency Management**: Detects if `node_modules` are missing in the root, `client`, or `server` directories and installs them automatically using `npm install` and `npm run install:all`.
+3. **Concurrent Servers**: Boots both the Socket.IO server (on port 3001) and the Vite client dev server (on port 5173) concurrently in a single terminal window.
+
+---
+
+#### Manual Execution
+
 ```bash
 # Start both server and client with a single command (from project root)
 npm run dev
@@ -83,7 +98,7 @@ cd server && node server.js
 cd client && npm run dev
 ```
 
-> **Note:** If port 3001 is already in use (e.g. from a previous run), kill the existing process before running `npm run dev`.
+> **Note:** If port 3001 is already in use (e.g. from a previous run), kill the existing process before running `npm run dev` or `run.bat`.
 
 ### Open the editor
 
@@ -122,9 +137,10 @@ A room ID is auto-generated from the URL hash (e.g. `#A3F7KQ`). **Share that ful
 import { useMetrics } from './hooks/useMetrics';
 import socket from './socket';
 
-const { logs, logCount, downloadCSV } = useMetrics(socket, {
+const { logs, logCount, downloadCSV, downloadExcel } = useMetrics(socket, {
   userId,
   username,
+  users,       // array — dynamic list of active users for live username lookup
   peerCount,   // number — update when peer list changes
 });
 ```
@@ -133,15 +149,22 @@ const { logs, logCount, downloadCSV } = useMetrics(socket, {
 
 1. **Intercepts `socket.emit`** — tags every outgoing `code-change` with a unique `eventId` and `originTimestamp` before sending. All other events are unaffected. The original `emit` is fully restored on unmount.
 2. **Listens for `code-update`** — computes `propagationDelayMs = Date.now() − originTimestamp` for each received edit.
-3. **De-duplicates** via a `Set`:
+3. **Dynamic Username Resolution** — translates raw user IDs in network events into active usernames in real-time (using the updated peer list `users` and a `useRef`/`useEffect` lookup mechanism). This ensures that username changes (renames) made by any client are immediately and accurately reflected in the exported telemetry logs.
+4. **De-duplicates** via a `Set`:
    - Local entries keyed by `eventId`
    - Remote entries keyed by `recv_<eventId>_<userId>` (unique per-receiver)
 
-### CSV export
+### Data Export (CSV & Excel)
 
-Click the **`↓ N events`** button in the status bar, or call `downloadCSV()` programmatically. The output file is named `collab-metrics-<ISO-timestamp>.csv`.
+Click the **`↓ Export`** button in the status bar to open the export menu. You can choose from:
 
-**Exact column order:**
+1. **CSV Export**: Click the CSV option (or call `downloadCSV()` programmatically) to export a raw comma-separated file named `collab-metrics-<ISO-timestamp>.csv`.
+2. **Excel Export**: Click the Excel option (or call `downloadExcel()`) to compile an XML Spreadsheet 2003 (`.xls`) file featuring:
+   - **Sticky Top Row**: Header row is frozen (`<FreezePanes/>`) for easy scrolling.
+   - **Modern Brand Styling**: Custom `#7C6AF7` purple bold header blocks.
+   - **Auto-fit Columns**: Pre-configured column widths prevent content truncation, and native Excel cell types (e.g. `Number`) ensure correct data typing.
+
+**Exact column order for both formats:**
 
 ```
 eventId, sender, receiver, source, originTimestamp, receiveTimestamp,
@@ -159,7 +182,7 @@ structCount, peerCount, memoryUsageBytes
 | `structCount` | Always `null` (N/A for Socket.IO) |
 | `memoryUsageBytes` | `performance.memory.usedJSHeapSize` — Chrome only; `null` elsewhere |
 
-> Each log entry also carries `contentChecksum` (djb2 hash, for consistency checking) — this is accessible via the `logs` array but excluded from the CSV to keep headers consistent with CRDT-based schemas.
+> Each log entry also carries `contentChecksum` (djb2 hash, for consistency checking) — this is accessible via the `logs` array but excluded from the export files to keep headers consistent with CRDT-based schemas.
 
 ---
 

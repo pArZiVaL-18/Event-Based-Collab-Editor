@@ -117,6 +117,21 @@ function escapeCSV(val) {
     : s;
 }
 
+/**
+ * Escapes special XML characters.
+ * @param {*} val
+ * @returns {string}
+ */
+function escapeXML(val) {
+  if (val === null || val === undefined) return '';
+  return String(val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
 /**
@@ -135,14 +150,30 @@ function escapeCSV(val) {
  *   downloadCSV: () => void,
  * }}
  */
-export function useMetrics(socket, { userId, username, peerCount = 0 }) {
-  // Keep the latest peerCount available inside async event handlers via ref.
-  // This avoids stale closure issues without reopening the useEffect on every
-  // peer join/leave.
+export function useMetrics(socket, { userId, username, users = [], peerCount = 0 }) {
+  // Keep the latest username, users, and peerCount available inside async event handlers via refs.
+  // This avoids stale closure issues when these options change over time.
+  const usernameRef = useRef(username);
+  useEffect(() => {
+    usernameRef.current = username;
+  }, [username]);
+
+  const usersRef = useRef(users);
+  useEffect(() => {
+    usersRef.current = users;
+  }, [users]);
+
   const peerCountRef = useRef(peerCount);
   useEffect(() => {
     peerCountRef.current = peerCount;
   }, [peerCount]);
+
+  // Helper to map a userId to its current username
+  const getUsernameById = useCallback((id) => {
+    if (id === userId) return usernameRef.current;
+    const found = usersRef.current.find((u) => u.userId === id);
+    return found ? found.username : id;
+  }, [userId]);
 
   // Logs stored in a ref (skip re-renders for every edit) + logCount as state
   // (drives the UI counter). React state is only updated once per push.
@@ -184,8 +215,8 @@ export function useMetrics(socket, { userId, username, peerCount = 0 }) {
         push({
           // ── CSV columns ──────────────────────────────────────────────────
           eventId,
-          sender: userId,
-          receiver: userId,           // local edit: sender = receiver
+          sender: usernameRef.current,
+          receiver: usernameRef.current,      // local edit: sender = receiver
           source: 'Local',
           originTimestamp,
           receiveTimestamp: originTimestamp, // no network hop
@@ -222,8 +253,8 @@ export function useMetrics(socket, { userId, username, peerCount = 0 }) {
       // 'code-update' handler fires more than once for the same event.
       push({
         eventId: `recv_${eventId}_${userId}`,
-        sender: senderId ?? 'unknown',
-        receiver: userId,
+        sender: getUsernameById(senderId),
+        receiver: usernameRef.current,
         source: 'Remote',
         originTimestamp,
         receiveTimestamp,
@@ -245,7 +276,7 @@ export function useMetrics(socket, { userId, username, peerCount = 0 }) {
       socket.emit = originalEmit;
       socket.off('code-update', handleCodeUpdate);
     };
-  }, [socket, userId, push]); // stable refs — only runs once per mount
+  }, [socket, userId, push, getUsernameById]); // stable refs — only runs once per mount
 
   // ── downloadCSV ─────────────────────────────────────────────────────────────
 
@@ -282,6 +313,110 @@ export function useMetrics(socket, { userId, username, peerCount = 0 }) {
     console.info(`[useMetrics] Exported ${logsRef.current.length} log entries.`);
   }, []);
 
+  // ── downloadExcel ───────────────────────────────────────────────────────────
+
+  /**
+   * Serializes the in-memory log into a standard Microsoft Excel Spreadsheet XML 2003 file.
+   * This provides a clean native workbook structure with styled grey headers and proper data types.
+   */
+  const downloadExcel = useCallback(() => {
+    if (logsRef.current.length === 0) {
+      console.warn('[useMetrics] No log entries to export.');
+      return;
+    }
+
+    let xml = `<?xml version="1.0" encoding="utf-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:html="http://www.w3.org/TR/REC-html40">
+ <DocumentProperties xmlns="urn:schemas-microsoft-com:office:office">
+  <Author>${escapeXML(usernameRef.current)}</Author>
+  <Created>${new Date().toISOString()}</Created>
+ </DocumentProperties>
+ <Styles>
+  <Style ss:ID="Default" ss:Name="Normal">
+   <Alignment ss:Vertical="Center"/>
+   <Borders/>
+   <Font ss:FontName="Segoe UI" x:Family="Swiss" ss:Size="10" ss:Color="#15161F"/>
+   <Interior/>
+   <NumberFormat/>
+   <Protection/>
+  </Style>
+  <Style ss:ID="Header">
+   <Font ss:Bold="1" ss:Color="#FFFFFF" ss:FontName="Segoe UI" ss:Size="11"/>
+   <Interior ss:Color="#7C6AF7" ss:Pattern="Solid"/>
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+  </Style>
+ </Styles>
+ <Worksheet ss:Name="Event Logs">
+  <Table>
+   <Column ss:Width="160"/> <!-- eventId -->
+   <Column ss:Width="110"/> <!-- sender -->
+   <Column ss:Width="110"/> <!-- receiver -->
+   <Column ss:Width="80"/>  <!-- source -->
+   <Column ss:Width="120"/> <!-- originTimestamp -->
+   <Column ss:Width="120"/> <!-- receiveTimestamp -->
+   <Column ss:Width="130"/> <!-- propagationDelayMs -->
+   <Column ss:Width="110"/> <!-- updateSizeBytes -->
+   <Column ss:Width="110"/> <!-- docSizeBytes -->
+   <Column ss:Width="110"/> <!-- stateVectorSize -->
+   <Column ss:Width="90"/>  <!-- structCount -->
+   <Column ss:Width="80"/>  <!-- peerCount -->
+   <Column ss:Width="130"/> <!-- memoryUsageBytes -->
+`;
+
+    // Add XML Table Headers with breathable height
+    xml += '   <Row ss:StyleID="Header" ss:Height="24">\n';
+    CSV_HEADERS.forEach((h) => {
+      xml += `    <Cell><Data ss:Type="String">${escapeXML(h)}</Data></Cell>\n`;
+    });
+    xml += '   </Row>\n';
+
+    // Add XML Table Rows with standard padding
+    logsRef.current.forEach((entry) => {
+      xml += '   <Row ss:Height="18">\n';
+      CSV_HEADERS.forEach((col) => {
+        const val = entry[col];
+        if (val === null || val === undefined || val === '') {
+          xml += '    <Cell><Data ss:Type="String"></Data></Cell>\n';
+        } else if (typeof val === 'number') {
+          xml += `    <Cell><Data ss:Type="Number">${val}</Data></Cell>\n`;
+        } else {
+          xml += `    <Cell><Data ss:Type="String">${escapeXML(val)}</Data></Cell>\n`;
+        }
+      });
+      xml += '   </Row>\n';
+    });
+
+    xml += `  </Table>
+  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+   <Selected/>
+   <FreezePanes/>
+   <FrozenNoSplit/>
+   <SplitHorizontal>1</SplitHorizontal>
+   <TopRowBottomPane>1</TopRowBottomPane>
+   <ActivePane>2</ActivePane>
+  </WorksheetOptions>
+ </Worksheet>
+</Workbook>`;
+
+    const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `collab-metrics-${new Date().toISOString().replace(/[:.]/g, '-')}.xls`;
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+
+    console.info(`[useMetrics] Exported ${logsRef.current.length} log entries to Excel.`);
+  }, []);
+
   return {
     /** Full in-memory log array — each entry has all CSV columns + contentChecksum */
     logs: logsRef.current,
@@ -289,5 +424,7 @@ export function useMetrics(socket, { userId, username, peerCount = 0 }) {
     logCount,
     /** Triggers a CSV file download with the exact spec headers */
     downloadCSV,
+    /** Triggers an Excel XML workbook download with gray header styling */
+    downloadExcel,
   };
 }

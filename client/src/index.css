@@ -167,6 +167,31 @@ html, body, #root {
   color: var(--text-primary);
 }
 
+.status-you-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-name-input {
+  width: 140px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  padding: 0 8px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.status-name-input:focus {
+  border-color: rgba(124, 106, 247, 0.7);
+  box-shadow: 0 0 0 3px rgba(124, 106, 247, 0.2);
+}
+
 .peer-avatars {
   display: flex;
   gap: 4px;
@@ -254,6 +279,25 @@ html, body, #root {
   opacity: 0.8;
 }
 
+@media (max-width: 900px) {
+  .status-bar {
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .status-right {
+    gap: 6px;
+  }
+
+  .status-name-input {
+    width: 110px;
+  }
+
+  .metrics-label {
+    display: none;
+  }
+}
+
 
 /* ── Scrollbar ───────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar {
@@ -272,4 +316,72 @@ html, body, #root {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--accent);
+}
+
+/* ── Metrics Export Group & Drop-up ───────────────────────────────────────── */
+.metrics-export-group {
+  position: relative;
+  display: inline-block;
+}
+
+.metrics-btn .chevron-up {
+  transition: transform 0.2s ease;
+  margin-left: 2px;
+}
+
+.metrics-btn .chevron-up.open {
+  transform: rotate(180deg);
+}
+
+.metrics-dropup {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  min-width: 170px;
+  z-index: 1000;
+  animation: dropup-fade-in 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes dropup-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.metrics-dropup button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-family: inherit;
+  padding: 8px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s, color 0.15s;
+}
+
+.metrics-dropup button:hover {
+  background: var(--accent-glow);
+  color: var(--accent);
+}
+
+.metrics-dropup button span {
+  font-size: 14px;
+  opacity: 0.9;
 }
